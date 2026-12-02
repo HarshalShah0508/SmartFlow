@@ -1,0 +1,125 @@
+{
+  "name": "SmartFlow First Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "fcf038fc-df0d-4bc8-a7f0-2778759bd184",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32b96594-e577-44dd-80e9-d8356ea9eaf5",
+              "name": "name",
+              "value": "Rahul Sharma",
+              "type": "string"
+            },
+            {
+              "id": "936cee97-8e85-42a4-af9b-3bec121a7706",
+              "name": "email",
+              "value": "rahul@example.com",
+              "type": "string"
+            },
+            {
+              "id": "2ba04c43-69f9-4511-a624-48492a183b0d",
+              "name": "message",
+              "value": "I need a website for my business.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bb2c1014-0683-490d-a49f-01bad7f95f13",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "4dfaa913-2460-4d90-9737-d749fec0c81e",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "0513ae65-3401-4821-b0f1-fe6da8a47f01",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "31f597cb-0f6b-4f43-8434-8cf1852028fb",
+              "leftValue": "={{ $json.message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "84bb1fc2-b75f-48ec-8a05-7232e5cdebd6",
+      "name": "Enquiry Validation",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Enquiry Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
