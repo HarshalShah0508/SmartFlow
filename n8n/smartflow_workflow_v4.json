@@ -1,0 +1,519 @@
+{
+  "name": "SmartFlow - Enquiry Intake v4",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smartflow-enquiry",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "smartflow-enquiry"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1000000-0000-4000-8000-000000000011",
+              "name": "business_name",
+              "value": "SmartFlow",
+              "type": "string"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000012",
+              "name": "owner_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000013",
+              "name": "service_categories",
+              "value": "Website Development,Digital Marketing,Consulting,Other",
+              "type": "string"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000014",
+              "name": "duplicate_window_minutes",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "a1000000-0000-4000-8000-000000000015",
+              "name": "timezone",
+              "value": "Asia/Kolkata",
+              "type": "string"
+            },
+            {
+              "id": "a2000000-0000-4000-8000-000000000101",
+              "name": "sheet_id",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "a2000000-0000-4000-8000-000000000102",
+              "name": "sheet_name",
+              "value": "Enquiries",
+              "type": "string"
+            },
+            {
+              "id": "a2000000-0000-4000-8000-000000000103",
+              "name": "customer_email_subject",
+              "value": "We received your enquiry - {business_name}",
+              "type": "string"
+            },
+            {
+              "id": "a2000000-0000-4000-8000-000000000104",
+              "name": "customer_email_body",
+              "value": "<p>Hi {name},</p><p>Thanks for contacting {business_name}. We received your enquiry about <b>{service}</b>.</p><p>Your reference ID is <b>{lead_id}</b>. We will get back to you shortly.</p><p>- {business_name}</p>",
+              "type": "string"
+            },
+            {
+              "id": "a2000000-0000-4000-8000-000000000105",
+              "name": "owner_email_subject",
+              "value": "New enquiry {lead_id} - {service}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Config').first().json;\nconst body = $('Webhook').first().json.body;\n\nif (!body || typeof body !== 'object' || Array.isArray(body)) {\n  return [{ json: { valid: false, errors: ['Request body must be a JSON object'] } }];\n}\n\nconst str = (v) => (typeof v === 'string' ? v.trim() : '');\n\nconst record = {\n  name: str(body.name).replace(/\\s+/g, ' '),\n  email: str(body.email).toLowerCase(),\n  phone: str(body.phone),\n  company: str(body.company),\n  service: str(body.service),\n  message: str(body.message),\n  status: 'New',\n  source: str(body.source) || 'Website',\n};\n\nconst categories = String(cfg.service_categories)\n  .split(',')\n  .map((s) => s.trim())\n  .filter(Boolean);\n\nconst errors = [];\nif (!record.name) errors.push('Full name is required');\nif (!record.email) errors.push('Email is required');\nelse if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(record.email)) errors.push('Email format is invalid');\nif (!record.service) errors.push('Service category is required');\nelse if (!categories.includes(record.service)) errors.push('Service category is not supported');\nif (!record.message) errors.push('Enquiry message is required');\nif (record.phone && !/^\\+?[0-9][0-9\\s-]{6,17}$/.test(record.phone)) errors.push('Phone number format is invalid');\n\nreturn [{ json: { valid: errors.length === 0, errors, ...record } }];\n"
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Validate and Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "a1000000-0000-4000-8000-000000000021",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, errors: $json.errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Respond Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.sheet_name }}"
+        },
+        "options": {}
+      },
+      "id": "a2000000-0000-4000-8000-000000000201",
+      "name": "Get Existing Rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        300
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Config').first().json;\nconst rec = $('Validate and Normalize').first().json;\nconst rows = $('Get Existing Rows').all().map((i) => i.json).filter((r) => r['Lead ID']);\n\nconst normMsg = (s) => String(s || '').toLowerCase().replace(/\\s+/g, ' ').trim();\nconst windowMs = Number(cfg.duplicate_window_minutes) * 60 * 1000;\nconst now = $now.setZone(cfg.timezone);\n\nlet maxNum = 1000;\nlet existing = null;\nfor (const r of rows) {\n  const m = /^SF-(\\d+)$/.exec(String(r['Lead ID']));\n  if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));\n  const age = now.toMillis() - new Date(r['Created At']).getTime();\n  if (\n    !existing &&\n    String(r['Email']).toLowerCase() === rec.email &&\n    normMsg(r['Message']) === normMsg(rec.message) &&\n    age >= 0 && age <= windowMs\n  ) existing = r['Lead ID'];\n}\n\nreturn [{ json: {\n  ...rec,\n  is_duplicate: Boolean(existing),\n  existing_lead_id: existing,\n  lead_id: 'SF-' + (maxNum + 1),\n  created_at: now.toISO(),\n} }];\n"
+      },
+      "id": "a2000000-0000-4000-8000-000000000202",
+      "name": "Duplicate Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "a2000000-0000-4000-8000-000000000203",
+              "leftValue": "={{ $json.is_duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a2000000-0000-4000-8000-000000000204",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, duplicate: true, lead_id: $json.existing_lead_id, message: 'Enquiry already received' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a2000000-0000-4000-8000-000000000205",
+      "name": "Respond Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.sheet_name }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Lead ID": "={{ $json.lead_id }}",
+            "Name": "={{ $json.name }}",
+            "Email": "={{ $json.email }}",
+            "Phone": "={{ $json.phone }}",
+            "Company": "={{ $json.company }}",
+            "Service": "={{ $json.service }}",
+            "Message": "={{ $json.message }}",
+            "Status": "={{ $json.status }}",
+            "Source": "={{ $json.source }}",
+            "Created At": "={{ $json.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a2000000-0000-4000-8000-000000000206",
+      "name": "Append Enquiry",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1780,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Config').first().json;\nconst rec = $('Duplicate Check').first().json;\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst vars = { ...rec, business_name: cfg.business_name };\nconst fill = (tpl) => String(tpl).replace(/\\{(\\w+)\\}/g, (_, k) => (k in vars ? esc(vars[k]) : ''));\nconst plain = (tpl) => String(tpl).replace(/\\{(\\w+)\\}/g, (_, k) => (k in vars ? String(vars[k]).replace(/[\\r\\n]+/g, ' ') : ''));\n\nconst ownerBody = `<p>New enquiry received.</p><ul>\n<li><b>ID:</b> ${esc(rec.lead_id)}</li>\n<li><b>Name:</b> ${esc(rec.name)}</li>\n<li><b>Email:</b> ${esc(rec.email)}</li>\n<li><b>Service:</b> ${esc(rec.service)}</li>\n<li><b>Time:</b> ${esc(rec.created_at)}</li></ul>\n<p><b>Message:</b><br>${esc(rec.message)}</p>`;\n\nreturn [{ json: {\n  lead_id: rec.lead_id,\n  customer_to: rec.email,\n  customer_subject: plain(cfg.customer_email_subject),\n  customer_body: fill(cfg.customer_email_body),\n  owner_to: cfg.owner_email,\n  owner_subject: plain(cfg.owner_email_subject),\n  owner_body: ownerBody,\n} }];\n"
+      },
+      "id": "a2000000-0000-4000-8000-000000000207",
+      "name": "Prepare Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, lead_id: $json.lead_id, message: 'Enquiry received' } }}",
+        "options": {
+          "responseCode": 201
+        }
+      },
+      "id": "a2000000-0000-4000-8000-000000000208",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.customer_to }}",
+        "subject": "={{ $json.customer_subject }}",
+        "emailType": "html",
+        "message": "={{ $json.customer_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a2000000-0000-4000-8000-000000000209",
+      "name": "Send Customer Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2220,
+        420
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Prepare Emails').first().json.owner_to }}",
+        "subject": "={{ $('Prepare Emails').first().json.owner_subject }}",
+        "emailType": "html",
+        "message": "={{ $('Prepare Emails').first().json.owner_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a2000000-0000-4000-8000-000000000210",
+      "name": "Send Owner Notification",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2220,
+        540
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Validate and Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Normalize": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Get Existing Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Existing Rows": {
+      "main": [
+        [
+          {
+            "node": "Duplicate Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Check": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Respond Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Prepare Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Emails": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Customer Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Owner Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -4,7 +4,14 @@ Enquiry-handling automation built on [n8n](https://n8n.io), run locally with Doc
 
 ## Status
 
-Early stage. Workflow takes a hardcoded sample enquiry, assigns an ID and timestamp, then validates required fields. No real input source or output action yet.
+Built per `SmartFlow_PRD.pdf`, phase by phase.
+
+| Phase | Scope | State |
+|-------|-------|-------|
+| 1 (days 1-7) | Webhook intake, validation, lead ID, timestamp | Done (`smartflow_workflow_v3.json`) |
+| 2 (days 8-14) | Google Sheets, Gmail (customer + owner), duplicate detection | Built (`smartflow_workflow_v4.json`), needs credentials + sheet ID, untested live |
+| 3 (days 15-21) | Daily report, error workflow, retries | Planned |
+| 4 (days 22-30) | React form, docs, demo | Planned |
 
 ## Repo layout
 
@@ -13,7 +20,10 @@ n8n/
 ├── compose.yaml                       # Docker Compose for local n8n
 ├── smartflow_first_workflow.json      # v1 workflow (3 nodes)
 ├── smartflow_first_workflow.backup.json  # identical backup of v1
-└── smartflow_workflow_v2.json         # v2 workflow (4 nodes, adds enquiry ID)
+├── smartflow_workflow_v2.json         # v2 workflow (4 nodes, adds enquiry ID)
+├── smartflow_workflow_v3.json         # v3: webhook intake + validation (PRD phase 1)
+├── smartflow_workflow_v4.json         # v4: + Sheets, Gmail, duplicate detection (PRD phase 2)
+└── test_intake.sh                     # curl smoke tests for v3
 ```
 
 ## Setup
@@ -34,7 +44,7 @@ Stop: `docker compose down` (volume kept).
 
 ## Import a workflow
 
-In n8n UI: **Workflows → Import from File** and pick a JSON from `n8n/`. Use `smartflow_workflow_v2.json` for latest.
+In n8n UI: **Workflows → Import from File** and pick a JSON from `n8n/`. Use `smartflow_workflow_v3.json` for latest.
 
 ## Workflows
 
@@ -71,7 +81,39 @@ Sample input:
 }
 ```
 
-## Known limitations
+### v3: `smartflow_workflow_v3.json` (PRD FR-01..03)
+
+```
+Webhook (POST /smartflow-enquiry) → Config → Validate and Normalize → Is Valid?
+   valid   → Generate Lead ID → Respond 201 {success, lead_id}
+   invalid → Respond 400 {success:false, errors[]}
+```
+
+- `Config` node holds business name, owner email, service categories, duplicate window, timezone. Edit there, no logic changes.
+- Validation: name, email format, service in configured list, message required; phone format optional.
+- Lead ID: `SF-YYYYMMDD-XXXXXX`. Sequential IDs (`SF-1001`) come with Sheets in phase 2.
+- Test: publish workflow, then `n8n/test_intake.sh prod` (or `test` after clicking "Listen for test event").
+
+### v4: `smartflow_workflow_v4.json` (PRD FR-04..07)
+
+```
+Webhook → Config → Validate → Is Valid? ─no→ 400
+  yes → Get Existing Rows (Sheets) → Duplicate Check → Is Duplicate? ─yes→ 200 {duplicate:true}
+    no → Append Enquiry (Sheets) → Prepare Emails → Respond 201
+                                                  → Send Customer Email  (failure isolated)
+                                                  → Send Owner Notification (failure isolated)
+```
+
+Setup before use:
+
+1. Google Sheet with tab `Enquiries`, header row: `Lead ID, Name, Email, Phone, Company, Service, Message, Status, Source, Created At`.
+2. n8n UI: create Google Sheets OAuth2 and Gmail OAuth2 credentials, attach to the 4 Google nodes.
+3. Edit `Config`: `sheet_id`, `owner_email`, `business_name`, email subject/body templates (`{name} {lead_id} {service} {business_name}` tokens).
+4. Unpublish v3 (same webhook path), publish v4.
+
+Behaviour: duplicate = same email + same normalized message within `duplicate_window_minutes`. Lead ID = max existing `SF-n` + 1 (start `SF-1001`). Sheets nodes retry 3x, email nodes retry 2x then continue so a mail failure never loses a stored enquiry. Concurrent submissions could race on ID; fine for small volume, revisit with a database.
+
+## Known limitations (v1/v2)
 
 - Input hardcoded, no webhook or form trigger.
 - Validation checks non-empty only, no email format check.
