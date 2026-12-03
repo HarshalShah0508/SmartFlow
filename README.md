@@ -68,6 +68,8 @@ Without Docker for the form: `cd frontend && npm install && npm run dev`.
 
 Credentials stay in n8n's encrypted credential store. They are never in the workflow files or the frontend.
 
+Timestamps shown to people (sheet `Created At`, emails, `Error Log`, report) use the format `03 Dec 2026, 11:45 AM` in the `Config` timezone. They are written to the sheet as plain text (RAW), so Google Sheets does not reformat them. Do not retype or reformat the `Created At` column, since duplicate detection and the daily report read it back. Older ISO timestamps still work.
+
 ## Form configuration
 
 Copy `frontend/.env.example` to `frontend/.env` (or set the variables in the compose environment):

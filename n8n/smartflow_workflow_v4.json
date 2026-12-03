@@ -203,7 +203,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const cfg = $('Config').first().json;\nconst rec = $('Validate and Normalize').first().json;\nconst rows = $('Get Existing Rows').all().map((i) => i.json).filter((r) => r['Lead ID']);\n\nconst normMsg = (s) => String(s || '').toLowerCase().replace(/\\s+/g, ' ').trim();\nconst windowMs = Number(cfg.duplicate_window_minutes) * 60 * 1000;\nconst now = $now.setZone(cfg.timezone);\n\nlet maxNum = 1000;\nlet existing = null;\nfor (const r of rows) {\n  const m = /^SF-(\\d+)$/.exec(String(r['Lead ID']));\n  if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));\n  const age = now.toMillis() - new Date(r['Created At']).getTime();\n  if (\n    !existing &&\n    String(r['Email']).toLowerCase() === rec.email &&\n    normMsg(r['Message']) === normMsg(rec.message) &&\n    age >= 0 && age <= windowMs\n  ) existing = r['Lead ID'];\n}\n\nreturn [{ json: {\n  ...rec,\n  is_duplicate: Boolean(existing),\n  existing_lead_id: existing,\n  lead_id: 'SF-' + (maxNum + 1),\n  created_at: now.toISO(),\n} }];\n"
+        "jsCode": "const cfg = $('Config').first().json;\nconst rec = $('Validate and Normalize').first().json;\nconst parseCreated = (s) => {\n  const str = String(s || '').trim();\n  let d = DateTime.fromFormat(str, 'dd LLL yyyy, hh:mm a', { zone: cfg.timezone, locale: 'en' });\n  if (!d.isValid) d = DateTime.fromISO(str, { setZone: true });\n  return d.isValid ? d.toMillis() : NaN;\n};\nconst rows = $('Get Existing Rows').all().map((i) => i.json).filter((r) => r['Lead ID']);\n\nconst normMsg = (s) => String(s || '').toLowerCase().replace(/\\s+/g, ' ').trim();\nconst windowMs = Number(cfg.duplicate_window_minutes) * 60 * 1000;\nconst now = $now.setZone(cfg.timezone);\n\nlet maxNum = 1000;\nlet existing = null;\nfor (const r of rows) {\n  const m = /^SF-(\\d+)$/.exec(String(r['Lead ID']));\n  if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));\n  const age = now.toMillis() - parseCreated(r['Created At']);\n  if (\n    !existing &&\n    String(r['Email']).toLowerCase() === rec.email &&\n    normMsg(r['Message']) === normMsg(rec.message) &&\n    age >= 0 && age <= windowMs\n  ) existing = r['Lead ID'];\n}\n\nreturn [{ json: {\n  ...rec,\n  is_duplicate: Boolean(existing),\n  existing_lead_id: existing,\n  lead_id: 'SF-' + (maxNum + 1),\n  created_at: now.toISO(),\n  created_at_display: now.setLocale('en').toFormat('dd LLL yyyy, hh:mm a'),\n} }];\n"
       },
       "id": "a2000000-0000-4000-8000-000000000202",
       "name": "Duplicate Check",
@@ -290,7 +290,7 @@
             "Message": "={{ $json.message }}",
             "Status": "={{ $json.status }}",
             "Source": "={{ $json.source }}",
-            "Created At": "={{ $json.created_at }}"
+            "Created At": "={{ $json.created_at_display }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -386,7 +386,9 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "cellFormat": "RAW"
+        }
       },
       "id": "a2000000-0000-4000-8000-000000000206",
       "name": "Append Enquiry",
@@ -404,7 +406,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const cfg = $('Config').first().json;\nconst rec = $('Duplicate Check').first().json;\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst vars = { ...rec, business_name: cfg.business_name };\nconst fill = (tpl) => String(tpl).replace(/\\{(\\w+)\\}/g, (_, k) => (k in vars ? esc(vars[k]) : ''));\nconst plain = (tpl) => String(tpl).replace(/\\{(\\w+)\\}/g, (_, k) => (k in vars ? String(vars[k]).replace(/[\\r\\n]+/g, ' ') : ''));\n\nconst ownerBody = `<p>New enquiry received.</p><ul>\n<li><b>ID:</b> ${esc(rec.lead_id)}</li>\n<li><b>Name:</b> ${esc(rec.name)}</li>\n<li><b>Email:</b> ${esc(rec.email)}</li>\n<li><b>Service:</b> ${esc(rec.service)}</li>\n<li><b>Time:</b> ${esc(rec.created_at)}</li></ul>\n<p><b>Message:</b><br>${esc(rec.message)}</p>`;\n\nreturn [{ json: {\n  lead_id: rec.lead_id,\n  customer_to: rec.email,\n  customer_subject: plain(cfg.customer_email_subject),\n  customer_body: fill(cfg.customer_email_body),\n  owner_to: cfg.owner_email,\n  owner_subject: plain(cfg.owner_email_subject),\n  owner_body: ownerBody,\n} }];\n"
+        "jsCode": "const cfg = $('Config').first().json;\nconst rec = $('Duplicate Check').first().json;\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst vars = { ...rec, business_name: cfg.business_name };\nconst fill = (tpl) => String(tpl).replace(/\\{(\\w+)\\}/g, (_, k) => (k in vars ? esc(vars[k]) : ''));\nconst plain = (tpl) => String(tpl).replace(/\\{(\\w+)\\}/g, (_, k) => (k in vars ? String(vars[k]).replace(/[\\r\\n]+/g, ' ') : ''));\n\nconst ownerBody = `<p>New enquiry received.</p><ul>\n<li><b>ID:</b> ${esc(rec.lead_id)}</li>\n<li><b>Name:</b> ${esc(rec.name)}</li>\n<li><b>Email:</b> ${esc(rec.email)}</li>\n<li><b>Service:</b> ${esc(rec.service)}</li>\n<li><b>Time:</b> ${esc(rec.created_at_display)}</li></ul>\n<p><b>Message:</b><br>${esc(rec.message)}</p>`;\n\nreturn [{ json: {\n  lead_id: rec.lead_id,\n  customer_to: rec.email,\n  customer_subject: plain(cfg.customer_email_subject),\n  customer_body: fill(cfg.customer_email_body),\n  owner_to: cfg.owner_email,\n  owner_subject: plain(cfg.owner_email_subject),\n  owner_body: ownerBody,\n} }];\n"
       },
       "id": "a2000000-0000-4000-8000-000000000207",
       "name": "Prepare Emails",
@@ -499,7 +501,7 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "Time": "={{ $now.setZone($('Config').first().json.timezone).toISO() }}",
+            "Time": "={{ $now.setZone($('Config').first().json.timezone).setLocale('en').toFormat('dd LLL yyyy, hh:mm a') }}",
             "Workflow": "SmartFlow - Enquiry Intake v4",
             "Node": "Send Customer Email",
             "Error": "={{ String(($json.error && $json.error.message) || $json.error || 'Email send failed').slice(0, 500) }}",
@@ -586,7 +588,7 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "Time": "={{ $now.setZone($('Config').first().json.timezone).toISO() }}",
+            "Time": "={{ $now.setZone($('Config').first().json.timezone).setLocale('en').toFormat('dd LLL yyyy, hh:mm a') }}",
             "Workflow": "SmartFlow - Enquiry Intake v4",
             "Node": "Send Owner Notification",
             "Error": "={{ String(($json.error && $json.error.message) || $json.error || 'Email send failed').slice(0, 500) }}",
