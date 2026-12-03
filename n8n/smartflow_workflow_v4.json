@@ -7,7 +7,7 @@
         "path": "smartflow-enquiry",
         "responseMode": "responseNode",
         "options": {
-          "allowedOrigins": "*"
+          "allowedOrigins": "http://localhost:5173"
         }
       },
       "id": "a1000000-0000-4000-8000-000000000001",
@@ -29,43 +29,43 @@
             {
               "id": "a1000000-0000-4000-8000-000000000011",
               "name": "business_name",
-              "value": "SmartFlow",
+              "value": "={{ $env.SMARTFLOW_BUSINESS_NAME || 'SmartFlow' }}",
               "type": "string"
             },
             {
               "id": "a1000000-0000-4000-8000-000000000012",
               "name": "owner_email",
-              "value": "owner@example.com",
+              "value": "={{ $env.SMARTFLOW_OWNER_EMAIL }}",
               "type": "string"
             },
             {
               "id": "a1000000-0000-4000-8000-000000000013",
               "name": "service_categories",
-              "value": "Website Development,Digital Marketing,Consulting,Other",
+              "value": "={{ $env.SMARTFLOW_SERVICE_CATEGORIES || 'Website Development,Digital Marketing,Consulting,Other' }}",
               "type": "string"
             },
             {
               "id": "a1000000-0000-4000-8000-000000000014",
               "name": "duplicate_window_minutes",
-              "value": 30,
+              "value": "={{ Number($env.SMARTFLOW_DUPLICATE_WINDOW_MINUTES || 30) }}",
               "type": "number"
             },
             {
               "id": "a1000000-0000-4000-8000-000000000015",
               "name": "timezone",
-              "value": "Asia/Kolkata",
+              "value": "={{ $env.SMARTFLOW_TIMEZONE || 'Asia/Kolkata' }}",
               "type": "string"
             },
             {
               "id": "a2000000-0000-4000-8000-000000000101",
               "name": "sheet_id",
-              "value": "1Khx2lYUnlEc5HrdmZ4yLXfAhJgf8KQ3hTy6pBAhLzqI",
+              "value": "={{ $env.SMARTFLOW_SHEET_ID }}",
               "type": "string"
             },
             {
               "id": "a2000000-0000-4000-8000-000000000102",
               "name": "sheet_name",
-              "value": "Enquiries",
+              "value": "={{ $env.SMARTFLOW_SHEET_ENQUIRIES || 'Enquiries' }}",
               "type": "string"
             },
             {
@@ -89,8 +89,32 @@
             {
               "id": "a4000000-0000-4000-8000-000000000001",
               "name": "error_sheet_name",
-              "value": "Error Log",
+              "value": "={{ $env.SMARTFLOW_SHEET_ERROR_LOG || 'Error Log' }}",
               "type": "string"
+            },
+            {
+              "id": "a5000000-0000-4000-8000-0000000005101",
+              "name": "rejected_sheet_name",
+              "value": "={{ $env.SMARTFLOW_SHEET_REJECTED || 'Rejected' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5000000-0000-4000-8000-0000000005102",
+              "name": "rate_limit_max",
+              "value": "={{ Number($env.SMARTFLOW_RATE_LIMIT_MAX || 30) }}",
+              "type": "number"
+            },
+            {
+              "id": "a5000000-0000-4000-8000-0000000005103",
+              "name": "rate_limit_per_email",
+              "value": "={{ Number($env.SMARTFLOW_RATE_LIMIT_PER_EMAIL || 5) }}",
+              "type": "number"
+            },
+            {
+              "id": "a5000000-0000-4000-8000-0000000005104",
+              "name": "rate_limit_window_minutes",
+              "value": "={{ Number($env.SMARTFLOW_RATE_LIMIT_WINDOW_MINUTES || 10) }}",
+              "type": "number"
             }
           ]
         },
@@ -116,7 +140,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        680,
+        1120,
         300
       ]
     },
@@ -149,7 +173,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        900,
+        1340,
         300
       ]
     },
@@ -166,7 +190,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1120,
+        1560,
         520
       ]
     },
@@ -191,7 +215,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1120,
+        1560,
         300
       ],
       "alwaysOutputData": true,
@@ -210,7 +234,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
+        1780,
         300
       ]
     },
@@ -243,7 +267,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1560,
+        2000,
         300
       ]
     },
@@ -260,7 +284,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1780,
+        2220,
         200
       ]
     },
@@ -395,7 +419,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1780,
+        2220,
         400
       ],
       "retryOnFail": true,
@@ -413,7 +437,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2000,
+        2440,
         400
       ]
     },
@@ -430,7 +454,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2220,
+        2660,
         300
       ]
     },
@@ -451,7 +475,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        2220,
+        2660,
         420
       ],
       "onError": "continueErrorOutput",
@@ -476,7 +500,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        2220,
+        2660,
         540
       ],
       "onError": "continueErrorOutput",
@@ -563,7 +587,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2440,
+        2880,
         480
       ],
       "onError": "continueRegularOutput",
@@ -650,13 +674,147 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2440,
+        2880,
         620
       ],
       "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 2,
       "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Config').first().json;\nconst req = $('Webhook').first().json;\nconst headers = req.headers || {};\nconst body = req.body && typeof req.body === 'object' ? req.body : {};\n// Per-IP limiting needs a reverse proxy that sets x-forwarded-for. Without one every caller shares the 'global' key.\nconst ip = String(headers['x-forwarded-for'] || headers['x-real-ip'] || 'global').split(',')[0].trim();\nconst email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';\nconst st = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst windowMs = Number(cfg.rate_limit_window_minutes) * 60 * 1000;\nif (!st.hits || Object.keys(st.hits).length > 5000) st.hits = {};\nconst hit = (key, max) => {\n  const recent = (st.hits[key] || []).filter((t) => now - t < windowMs);\n  const over = recent.length >= max;\n  if (!over) recent.push(now);\n  st.hits[key] = recent;\n  return over;\n};\nconst ipOver = hit('ip:' + ip, Number(cfg.rate_limit_max));\nconst emailOver = email ? hit('email:' + email, Number(cfg.rate_limit_per_email)) : false;\nfor (const k of Object.keys(st.hits)) {\n  const arr = st.hits[k];\n  if (!arr.length || now - arr[arr.length - 1] >= windowMs) delete st.hits[k];\n}\nreturn [{ json: { allowed: !(ipOver || emailOver), reason: ipOver ? 'ip' : emailOver ? 'email' : null } }];\n"
+      },
+      "id": "a5000000-0000-4000-8000-000000000601",
+      "name": "Rate Limit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "a5000000-0000-4000-8000-000000000602c",
+              "leftValue": "={{ $json.allowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a5000000-0000-4000-8000-000000000602",
+      "name": "Is Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, errors: ['Too many requests. Please try again in a few minutes.'] } }}",
+        "options": {
+          "responseCode": 429
+        }
+      },
+      "id": "a5000000-0000-4000-8000-000000000603",
+      "name": "Respond Too Many Requests",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.rejected_sheet_name }}"
+        },
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $now.setZone($('Config').first().json.timezone).setLocale('en').toFormat('dd LLL yyyy, hh:mm a') }}",
+            "Email": "={{ $('Validate and Normalize').first().json.email }}",
+            "Reasons": "={{ $('Validate and Normalize').first().json.errors.join('; ') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reasons",
+              "displayName": "Reasons",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "id": "a5000000-0000-4000-8000-000000000604",
+      "name": "Log Rejected Submission",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1560,
+        520
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -675,7 +833,7 @@
       "main": [
         [
           {
-            "node": "Validate and Normalize",
+            "node": "Rate Limit",
             "type": "main",
             "index": 0
           }
@@ -801,6 +959,46 @@
         [
           {
             "node": "Log Owner Email Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rate Limit": {
+      "main": [
+        [
+          {
+            "node": "Is Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Validate and Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Too Many Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Log Rejected Submission",
             "type": "main",
             "index": 0
           }

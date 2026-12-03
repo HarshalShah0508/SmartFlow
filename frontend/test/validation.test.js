@@ -41,6 +41,11 @@ test('500 maps to error', async () => {
   const r = await submitEnquiry({}, { url: 'x', fetchImpl: mock(500, { message: 'Error in workflow' }) });
   assert.equal(r.status, 'error');
 });
+test('429 maps to rate limit message', async () => {
+  const r = await submitEnquiry({}, { url: 'x', fetchImpl: mock(429, { success: false, errors: ['Too many requests'] }) });
+  assert.equal(r.status, 'error');
+  assert.match(r.message, /Too many requests/);
+});
 test('network failure maps to error', async () => {
   const r = await submitEnquiry({}, { url: 'x', fetchImpl: async () => { throw new TypeError('fail'); } });
   assert.equal(r.status, 'error');

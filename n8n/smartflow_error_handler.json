@@ -21,31 +21,31 @@
             {
               "id": "a3000000-0000-4000-8000-000000000301",
               "name": "business_name",
-              "value": "SmartFlow",
+              "value": "={{ $env.SMARTFLOW_BUSINESS_NAME || 'SmartFlow' }}",
               "type": "string"
             },
             {
               "id": "a3000000-0000-4000-8000-000000000302",
               "name": "admin_email",
-              "value": "owner@example.com",
+              "value": "={{ $env.SMARTFLOW_OWNER_EMAIL }}",
               "type": "string"
             },
             {
               "id": "a3000000-0000-4000-8000-000000000303",
               "name": "sheet_id",
-              "value": "1Khx2lYUnlEc5HrdmZ4yLXfAhJgf8KQ3hTy6pBAhLzqI",
+              "value": "={{ $env.SMARTFLOW_SHEET_ID }}",
               "type": "string"
             },
             {
               "id": "a3000000-0000-4000-8000-000000000304",
               "name": "error_sheet_name",
-              "value": "Error Log",
+              "value": "={{ $env.SMARTFLOW_SHEET_ERROR_LOG || 'Error Log' }}",
               "type": "string"
             },
             {
               "id": "a3000000-0000-4000-8000-000000000305",
               "name": "timezone",
-              "value": "Asia/Kolkata",
+              "value": "={{ $env.SMARTFLOW_TIMEZONE || 'Asia/Kolkata' }}",
               "type": "string"
             }
           ]

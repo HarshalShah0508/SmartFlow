@@ -17,10 +17,14 @@ The form knows only the webhook URL and the JSON contract in the README. It has 
 ```mermaid
 flowchart TD
   F[React form] -->|POST JSON| W[Webhook]
-  W --> C[Config]
-  C --> V[Validate and Normalize]
+  W --> C[Config from n8n/.env]
+  C --> RL[Rate Limit]
+  RL --> OK{Allowed?}
+  OK -- no --> R429[Respond 429]
+  OK -- yes --> V[Validate and Normalize]
   V --> I{Valid?}
   I -- no --> R400[Respond 400 + errors]
+  R400 --> LR[Log to Rejected tab]
   I -- yes --> G[Get Existing Rows - Sheets]
   G --> D[Duplicate Check + next lead ID]
   D --> Q{Duplicate?}
@@ -48,7 +52,7 @@ flowchart LR
   M[Manual Run] --> C
 ```
 
-Counts enquiries created today (timezone from `Config`) by status and service, plus all-time status counts.
+Counts enquiries created today (timezone from `Config`) by status and service, plus all-time status counts, plus invalid submissions (from the `Rejected` tab) today and all time.
 
 ## Error handling (`smartflow_error_handler.json`)
 
@@ -62,7 +66,7 @@ Intake and the daily report name this workflow in their `errorWorkflow` setting.
 
 ## Configuration
 
-Everything business specific is in each workflow's `Config` node: business name, owner and admin email, sheet ID and tab names, service categories, duplicate window, timezone, email templates. Daily report time is on the schedule node. Credentials are separate, in n8n's credential store.
+Business settings (sheet ID, owner email, business name, timezone, categories, duplicate window, tab names, rate limits) are set once in `n8n/.env` and read by each workflow's `Config` node. Email templates are in the intake `Config` node. Daily report time is on the schedule node. Credentials are separate, in n8n's credential store.
 
 ## Scaling
 
