@@ -128,7 +128,7 @@ Extra setup:
 3. Publish Error Handler, Daily Report, and Intake v4 (reimporting a workflow unpublishes it).
 
 Verified: report counting logic with fake rows (period filter, blank rows, empty status buckets); live report run and email; forced failure in a throwaway workflow fired the handler, formatted the alert and ran both outputs. Load test (`n8n/load_test.sh`, 100 sequential submissions: 90 valid, 5 duplicate, 5 invalid): first run hit the Google Sheets quota (60 read requests/min/user, about 4 calls per enquiry, so roughly 15 enquiries/min is the ceiling). 5 of 90 valid returned 500. Fix: Sheets nodes in intake now retry 5 times, 5s apart. Re-run of 45 valid: 45 of 45 returned 201 with unique IDs, about 3.5s average. Test rows are tagged `company = LOADTEST`; delete them after. Usage: `TAG=runc COUNT=45 EMAIL_BASE=you@gmail.com n8n/load_test.sh` (use a new `TAG` each run or repeats count as duplicates).
-Not yet done: Gmail/Sheets outage simulation.
+Outage simulation (throwaway copies of intake, since removed): Gmail failing, enquiry stored, 201 returned, customer and owner email attempts both ran independently, each failure logged to `Error Log` (nodes `Log Customer Email Failure` / `Log Owner Email Failure`). Sheets failing: request returns 500 after retries, no row and no emails, Error Handler fires (admin email plus Error Log row).
 
 ## Known limitations (v1/v2)
 
