@@ -10,7 +10,7 @@ Built per `SmartFlow_PRD.pdf`, phase by phase.
 |-------|-------|-------|
 | 1 (days 1-7) | Webhook intake, validation, lead ID, timestamp | Done (`smartflow_workflow_v3.json`) |
 | 2 (days 8-14) | Google Sheets, Gmail (customer + owner), duplicate detection | Built (`smartflow_workflow_v4.json`), needs credentials + sheet ID, untested live |
-| 3 (days 15-21) | Daily report, error workflow, retries | Planned |
+| 3 (days 15-21) | Daily report, error workflow, retries | Built and tested (`smartflow_daily_report.json`, `smartflow_error_handler.json`) |
 | 4 (days 22-30) | React form, docs, demo | Planned |
 
 ## Repo layout
@@ -23,6 +23,8 @@ n8n/
 ├── smartflow_workflow_v2.json         # v2 workflow (4 nodes, adds enquiry ID)
 ├── smartflow_workflow_v3.json         # v3: webhook intake + validation (PRD phase 1)
 ├── smartflow_workflow_v4.json         # v4: + Sheets, Gmail, duplicate detection (PRD phase 2)
+├── smartflow_daily_report.json        # scheduled daily report email (PRD phase 3)
+├── smartflow_error_handler.json       # error workflow: admin email + Error Log sheet (PRD phase 3)
 └── test_intake.sh                     # curl smoke tests for v3
 ```
 
@@ -112,6 +114,20 @@ Setup before use:
 4. Unpublish v3 (same webhook path), publish v4.
 
 Behaviour: duplicate = same email + same normalized message within `duplicate_window_minutes`. Lead ID = max existing `SF-n` + 1 (start `SF-1001`). Sheets nodes retry 3x, email nodes retry 2x then continue so a mail failure never loses a stored enquiry. Concurrent submissions could race on ID; fine for small volume, revisit with a database.
+
+### Phase 3: reporting and error handling (PRD FR-08, FR-09)
+
+**Daily Report** (`smartflow_daily_report.json`, id `SmFlDailyReport0`): `Daily Schedule` (default 20:00, edit the trigger node to change) or `Manual Run` → `Config` → `Get Enquiries` → `Build Report` → `Email Report`. Report covers today (timezone from `Config`): total, by status (New, Contacted, In Progress, Closed, Rejected), by service, plus all-time status counts. Empty sheet is handled. Report failures are not swallowed, so the error workflow catches them.
+
+**Error Handler** (`smartflow_error_handler.json`, id `SmFlErrorHandler`): `Error Trigger` → `Config` → `Format Error` → `Notify Administrator` (email) + `Log Error to Sheet` (tab `Error Log`). Both outputs fail independently. Intake v4 and Daily Report point to it via workflow setting `errorWorkflow`. It must be **published** to fire.
+
+Extra setup:
+
+1. Add tab `Error Log` to the sheet, header row: `Time, Workflow, Node, Error, Execution ID`.
+2. Import both files, attach Google Sheets and Gmail credentials to their nodes, set `owner_email` / `admin_email` in each `Config`.
+3. Publish Error Handler, Daily Report, and Intake v4 (reimporting a workflow unpublishes it).
+
+Verified: report counting logic with fake rows (period filter, blank rows, empty status buckets); live report run and email; forced failure in a throwaway workflow fired the handler, formatted the alert and ran both outputs. Not yet done: 100-sample load test, Gmail/Sheets outage simulation.
 
 ## Known limitations (v1/v2)
 

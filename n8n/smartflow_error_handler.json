@@ -1,0 +1,239 @@
+{
+  "name": "SmartFlow - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a3000000-0000-4000-8000-000000000401",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a3000000-0000-4000-8000-000000000301",
+              "name": "business_name",
+              "value": "SmartFlow",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000302",
+              "name": "admin_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000303",
+              "name": "sheet_id",
+              "value": "1Khx2lYUnlEc5HrdmZ4yLXfAhJgf8KQ3hTy6pBAhLzqI",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000304",
+              "name": "error_sheet_name",
+              "value": "Error Log",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000305",
+              "name": "timezone",
+              "value": "Asia/Kolkata",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3000000-0000-4000-8000-000000000402",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Config').first().json;\nconst e = $('Error Trigger').first().json;\nconst ex = e.execution || {};\nconst wf = e.workflow || {};\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst message = String(ex.error?.message || 'Unknown error').slice(0, 500);\nconst node = ex.lastNodeExecuted || ex.error?.node?.name || 'unknown';\nconst when = $now.setZone(cfg.timezone).toISO();\nconst body = `<p><b>Workflow failed:</b> ${esc(wf.name)}</p><ul>\n<li><b>Node:</b> ${esc(node)}</li>\n<li><b>Error:</b> ${esc(message)}</li>\n<li><b>Mode:</b> ${esc(ex.mode)}</li>\n<li><b>Execution ID:</b> ${esc(ex.id)}</li>\n<li><b>Time:</b> ${esc(when)}</li></ul>\n<p><a href=\"${esc(ex.url)}\">Open execution</a></p>`;\nreturn [{ json: {\n  admin_email: cfg.admin_email,\n  subject: `[${cfg.business_name}] Workflow failed: ${wf.name}`,\n  body,\n  log: { Time: when, Workflow: wf.name || '', Node: node, Error: message, 'Execution ID': String(ex.id || '') },\n} }];\n"
+      },
+      "id": "a3000000-0000-4000-8000-000000000403",
+      "name": "Format Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.admin_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a3000000-0000-4000-8000-000000000404",
+      "name": "Notify Administrator",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.error_sheet_name }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $json.log['Time'] }}",
+            "Workflow": "={{ $json.log['Workflow'] }}",
+            "Node": "={{ $json.log['Node'] }}",
+            "Error": "={{ $json.log['Error'] }}",
+            "Execution ID": "={{ $json.log['Execution ID'] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Workflow",
+              "displayName": "Workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Node",
+              "displayName": "Node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Error",
+              "displayName": "Error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Execution ID",
+              "displayName": "Execution ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3000000-0000-4000-8000-000000000405",
+      "name": "Log Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        900,
+        400
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error": {
+      "main": [
+        [
+          {
+            "node": "Notify Administrator",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "pinData": {},
+  "id": "SmFlErrorHandler"
+}

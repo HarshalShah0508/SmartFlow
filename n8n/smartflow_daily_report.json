@@ -1,0 +1,224 @@
+{
+  "name": "SmartFlow - Daily Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 20
+            }
+          ]
+        }
+      },
+      "id": "a3000000-0000-4000-8000-000000000501",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a3000000-0000-4000-8000-000000000502",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a3000000-0000-4000-8000-000000000301",
+              "name": "business_name",
+              "value": "SmartFlow",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000302",
+              "name": "owner_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000303",
+              "name": "sheet_id",
+              "value": "1Khx2lYUnlEc5HrdmZ4yLXfAhJgf8KQ3hTy6pBAhLzqI",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000304",
+              "name": "sheet_name",
+              "value": "Enquiries",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000305",
+              "name": "timezone",
+              "value": "Asia/Kolkata",
+              "type": "string"
+            },
+            {
+              "id": "a3000000-0000-4000-8000-000000000306",
+              "name": "service_categories",
+              "value": "Website Development,Digital Marketing,Consulting,Other",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3000000-0000-4000-8000-000000000503",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.sheet_name }}"
+        },
+        "options": {}
+      },
+      "id": "a3000000-0000-4000-8000-000000000504",
+      "name": "Get Enquiries",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        300
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Config').first().json;\nconst rows = $('Get Enquiries').all().map((i) => i.json).filter((r) => r['Lead ID']);\nconst statuses = ['New', 'Contacted', 'In Progress', 'Closed', 'Rejected'];\nconst start = $now.setZone(cfg.timezone).startOf('day');\nconst end = start.plus({ days: 1 });\nconst inPeriod = rows.filter((r) => {\n  const t = new Date(r['Created At']).getTime();\n  return t >= start.toMillis() && t < end.toMillis();\n});\nconst countBy = (list, key, keys) => {\n  const out = {};\n  (keys || []).forEach((k) => (out[k] = 0));\n  list.forEach((r) => { const v = r[key] || 'Unspecified'; out[v] = (out[v] || 0) + 1; });\n  return out;\n};\nconst periodStatus = countBy(inPeriod, 'Status', statuses);\nconst overallStatus = countBy(rows, 'Status', statuses);\nconst byService = countBy(inPeriod, 'Service', String(cfg.service_categories).split(',').map((s) => s.trim()));\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst table = (obj) => '<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse\">' +\n  Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td align=\"right\">${v}</td></tr>`).join('') + '</table>';\nconst date = start.toFormat('dd LLL yyyy');\nconst body = `<h2>${esc(cfg.business_name)} - Daily Report (${date})</h2>\n<p><b>Enquiries received today:</b> ${inPeriod.length}<br><b>All enquiries on record:</b> ${rows.length}</p>\n<h3>Today by status</h3>${table(periodStatus)}\n<h3>Today by service</h3>${table(byService)}\n<h3>All time by status</h3>${table(overallStatus)}\n<p style=\"color:#666\">Period: ${esc(start.toISO())} to ${esc(end.toISO())}</p>`;\nreturn [{ json: {\n  to: cfg.owner_email,\n  subject: `Daily Report - ${cfg.business_name} - ${start.toFormat('yyyy-LL-dd')}`,\n  body,\n  stats: { period_total: inPeriod.length, all_total: rows.length, periodStatus, overallStatus, byService },\n} }];\n"
+      },
+      "id": "a3000000-0000-4000-8000-000000000505",
+      "name": "Build Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a3000000-0000-4000-8000-000000000506",
+      "name": "Email Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Get Enquiries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Enquiries": {
+      "main": [
+        [
+          {
+            "node": "Build Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report": {
+      "main": [
+        [
+          {
+            "node": "Email Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "errorWorkflow": "SmFlErrorHandler"
+  },
+  "pinData": {},
+  "id": "SmFlDailyReport0"
+}
