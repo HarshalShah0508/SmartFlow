@@ -11,6 +11,24 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
 
+  frontend:
+    build: ../frontend
+    container_name: smartflow-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      # Called by the browser, so this is the host-side n8n address.
+      - VITE_WEBHOOK_URL=${VITE_WEBHOOK_URL:-http://localhost:5678/webhook/smartflow-enquiry}
+      - VITE_BUSINESS_NAME=${VITE_BUSINESS_NAME:-SmartFlow}
+      - VITE_SERVICE_CATEGORIES=${VITE_SERVICE_CATEGORIES:-Website Development,Digital Marketing,Consulting,Other}
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ../frontend:/app
+      - /app/node_modules
+    depends_on:
+      - n8n
+
 volumes:
   n8n_data:
     name: n8n_data

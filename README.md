@@ -1,145 +1,115 @@
 # SmartFlow
 
-Enquiry-handling automation built on [n8n](https://n8n.io), run locally with Docker.
+Business workflow automation for small businesses. A customer fills in an enquiry form, SmartFlow validates it, stores it in Google Sheets, emails the customer a confirmation, notifies the owner, and sends a daily report. Built per `SmartFlow_PRD.pdf`.
+
+```
+React form -> n8n webhook -> validate -> duplicate check -> Google Sheets
+                                                          -> customer email (Gmail)
+                                                          -> owner notification (Gmail)
+Daily schedule -> read Sheets -> report email
+Any failure   -> error workflow -> admin email + Error Log sheet
+```
+
+Architecture, flows and scaling notes: [docs/architecture.md](docs/architecture.md). Per-workflow reference: [docs/workflows.md](docs/workflows.md).
 
 ## Status
 
-Built per `SmartFlow_PRD.pdf`, phase by phase.
-
 | Phase | Scope | State |
 |-------|-------|-------|
-| 1 (days 1-7) | Webhook intake, validation, lead ID, timestamp | Done (`smartflow_workflow_v3.json`) |
-| 2 (days 8-14) | Google Sheets, Gmail (customer + owner), duplicate detection | Built (`smartflow_workflow_v4.json`), needs credentials + sheet ID, untested live |
-| 3 (days 15-21) | Daily report, error workflow, retries | Built and tested (`smartflow_daily_report.json`, `smartflow_error_handler.json`) |
-| 4 (days 22-30) | React form, docs, demo | Planned |
+| 1 | Webhook intake, validation, IDs | Done |
+| 2 | Sheets, Gmail, duplicate detection | Done, tested live |
+| 3 | Daily report, error handling, retries, load and outage tests | Done, tested live |
+| 4 | React form, Docker, docs | Form, Docker and docs done. Demo video still to record |
 
 ## Repo layout
 
 ```
+frontend/                      React enquiry form (Vite), Dockerfile, unit tests
 n8n/
-├── compose.yaml                       # Docker Compose for local n8n
-├── smartflow_first_workflow.json      # v1 workflow (3 nodes)
-├── smartflow_first_workflow.backup.json  # identical backup of v1
-├── smartflow_workflow_v2.json         # v2 workflow (4 nodes, adds enquiry ID)
-├── smartflow_workflow_v3.json         # v3: webhook intake + validation (PRD phase 1)
-├── smartflow_workflow_v4.json         # v4: + Sheets, Gmail, duplicate detection (PRD phase 2)
-├── smartflow_daily_report.json        # scheduled daily report email (PRD phase 3)
-├── smartflow_error_handler.json       # error workflow: admin email + Error Log sheet (PRD phase 3)
-└── test_intake.sh                     # curl smoke tests for v3
+  compose.yaml                 Docker Compose: n8n + frontend
+  smartflow_workflow_v4.json   Intake workflow (latest)
+  smartflow_daily_report.json  Daily report workflow
+  smartflow_error_handler.json Error workflow
+  smartflow_*_v1..v3, *.backup Earlier versions (history)
+  test_intake.sh               curl smoke tests
+  load_test.sh                 100-submission load test
+docs/                          Architecture and workflow reference
+SmartFlow_PRD.pdf              Requirements
 ```
 
-## Setup
+## Quick start
 
 Requires Docker.
 
 ```bash
 cd n8n
-docker compose up -d
+docker compose up -d --build
 ```
 
-- UI: http://localhost:5678 (bound to `127.0.0.1` only)
-- Container: `smartflow-n8n`
-- Data persisted in named volume `n8n_data`
-- Timezone: `Asia/Kolkata`
+| Service | URL |
+|---------|-----|
+| n8n | http://localhost:5678 |
+| Enquiry form | http://localhost:5173 |
 
-Stop: `docker compose down` (volume kept).
+Both bind to `127.0.0.1` only. n8n data lives in the named volume `n8n_data`. Stop with `docker compose down` (volume kept).
 
-## Import a workflow
+Without Docker for the form: `cd frontend && npm install && npm run dev`.
 
-In n8n UI: **Workflows → Import from File** and pick a JSON from `n8n/`. Use `smartflow_workflow_v3.json` for latest.
+## One-time setup
 
-## Workflows
+1. **Google Sheet.** Two tabs with exact names and header rows in A1:
+   - `Enquiries`: `Lead ID, Name, Email, Phone, Company, Service, Message, Status, Source, Created At`
+   - `Error Log`: `Time, Workflow, Node, Error, Execution ID`
+2. **Google OAuth.** Google Cloud project, enable Gmail API and Google Sheets API, OAuth client (Web application) with redirect `http://localhost:5678/rest/oauth2-credential/callback`, your account as a test user.
+3. **n8n credentials.** In n8n create "Google Sheets OAuth2 API" and "Gmail OAuth2 API" credentials with that client and sign in.
+4. **Import workflows.** Workflows, Import from file: `smartflow_workflow_v4.json`, `smartflow_daily_report.json`, `smartflow_error_handler.json`. Attach the credentials to every Google Sheets and Gmail node.
+5. **Edit each `Config` node** (no logic changes needed): `sheet_id`, `owner_email` / `admin_email`, `business_name`, email subject and body templates, `service_categories`, `duplicate_window_minutes`, `timezone`. Daily report time is set on the `Daily Schedule` node (default 20:00).
+6. **Publish** the error handler, the daily report and the intake workflow. The error handler must be published to fire. Re-importing a workflow unpublishes it. After publishing from the CLI, restart the container.
 
-### v1: `smartflow_first_workflow.json`
+Credentials stay in n8n's encrypted credential store. They are never in the workflow files or the frontend.
 
-```
-Manual Trigger → Edit Fields → Enquiry Validation
-```
+## Form configuration
 
-| Node | Type | Purpose |
-|------|------|---------|
-| Manual Trigger | `manualTrigger` | Run by hand from the UI |
-| Edit Fields | `set` | Sets sample data: `name`, `email`, `message` |
-| Enquiry Validation | `if` | Passes only if `name`, `email`, `message` all non-empty |
+Copy `frontend/.env.example` to `frontend/.env` (or set the variables in the compose environment):
 
-### v2: `smartflow_workflow_v2.json`
+| Variable | Purpose |
+|----------|---------|
+| `VITE_WEBHOOK_URL` | Production webhook URL of the intake workflow |
+| `VITE_BUSINESS_NAME` | Page heading |
+| `VITE_SERVICE_CATEGORIES` | Dropdown options, must match `service_categories` in n8n `Config` exactly |
 
-```
-Manual Trigger → Edit Fields → Generate Enquiry ID → Enquiry Validation
-```
+## API
 
-Adds **Generate Enquiry ID** (`set`, keeps other fields):
+`POST /webhook/smartflow-enquiry`, JSON body: `name`, `email`, `service`, `message` required; `phone`, `company`, `source` optional.
 
-- `enquiry_id`: `ENQ-` + random UUID v4
-- `created_at`: current time, ISO format, `Asia/Kolkata`
+| Status | Body | Meaning |
+|--------|------|---------|
+| 201 | `{success:true, lead_id}` | Stored |
+| 200 | `{success:true, duplicate:true, lead_id}` | Same email and message inside the duplicate window, nothing stored |
+| 400 | `{success:false, errors:[...]}` | Validation failed |
+| 500 | `{message:"Error in workflow"}` | Internal failure after retries, admin alerted |
 
-Sample input:
+## Testing
 
-```json
-{
-  "name": "Rahul Sharma",
-  "email": "rahul@example.com",
-  "message": "I need a website for my business."
-}
-```
-
-### v3: `smartflow_workflow_v3.json` (PRD FR-01..03)
-
-```
-Webhook (POST /smartflow-enquiry) → Config → Validate and Normalize → Is Valid?
-   valid   → Generate Lead ID → Respond 201 {success, lead_id}
-   invalid → Respond 400 {success:false, errors[]}
+```bash
+cd frontend && npm test                 # validation + API client unit tests
+cd n8n && ./test_intake.sh prod         # webhook smoke tests (writes 1 row + sends 2 emails on the valid case)
+TAG=run1 COUNT=45 EMAIL_BASE=you@gmail.com ./load_test.sh
 ```
 
-- `Config` node holds business name, owner email, service categories, duplicate window, timezone. Edit there, no logic changes.
-- Validation: name, email format, service in configured list, message required; phone format optional.
-- Lead ID: `SF-YYYYMMDD-XXXXXX`. Sequential IDs (`SF-1001`) come with Sheets in phase 2.
-- Test: publish workflow, then `n8n/test_intake.sh prod` (or `test` after clicking "Listen for test event").
+Test data: load test rows have `company = LOADTEST`, test script rows use example addresses. Delete test rows from the sheet afterwards, since they affect lead ID numbering. Use a new `TAG` per load test run, otherwise repeats are flagged as duplicates.
 
-### v4: `smartflow_workflow_v4.json` (PRD FR-04..07)
+Results so far:
+- 5 duplicate and 5 invalid submissions behave correctly under load.
+- Google Sheets allows 60 read requests per minute per user and each enquiry uses about 4, so the ceiling is roughly 15 enquiries per minute. A first run at that rate gave 5 of 90 failures. With 5 retries 5s apart, 45 of 45 succeeded, about 3.5s average.
+- Gmail down: enquiry still stored, customer gets 201, failures logged to `Error Log`.
+- Sheets down: 500, no row, no emails, admin alerted.
 
-```
-Webhook → Config → Validate → Is Valid? ─no→ 400
-  yes → Get Existing Rows (Sheets) → Duplicate Check → Is Duplicate? ─yes→ 200 {duplicate:true}
-    no → Append Enquiry (Sheets) → Prepare Emails → Respond 201
-                                                  → Send Customer Email  (failure isolated)
-                                                  → Send Owner Notification (failure isolated)
-```
+## Known limitations
 
-Setup before use:
-
-1. Google Sheet with tab `Enquiries`, header row: `Lead ID, Name, Email, Phone, Company, Service, Message, Status, Source, Created At`.
-2. n8n UI: create Google Sheets OAuth2 and Gmail OAuth2 credentials, attach to the 4 Google nodes.
-3. Edit `Config`: `sheet_id`, `owner_email`, `business_name`, email subject/body templates (`{name} {lead_id} {service} {business_name}` tokens).
-4. Unpublish v3 (same webhook path), publish v4.
-
-Behaviour: duplicate = same email + same normalized message within `duplicate_window_minutes`. Lead ID = max existing `SF-n` + 1 (start `SF-1001`). Sheets nodes retry 3x, email nodes retry 2x then continue so a mail failure never loses a stored enquiry. Concurrent submissions could race on ID; fine for small volume, revisit with a database.
-
-### Phase 3: reporting and error handling (PRD FR-08, FR-09)
-
-**Daily Report** (`smartflow_daily_report.json`, id `SmFlDailyReport0`): `Daily Schedule` (default 20:00, edit the trigger node to change) or `Manual Run` → `Config` → `Get Enquiries` → `Build Report` → `Email Report`. Report covers today (timezone from `Config`): total, by status (New, Contacted, In Progress, Closed, Rejected), by service, plus all-time status counts. Empty sheet is handled. Report failures are not swallowed, so the error workflow catches them.
-
-**Error Handler** (`smartflow_error_handler.json`, id `SmFlErrorHandler`): `Error Trigger` → `Config` → `Format Error` → `Notify Administrator` (email) + `Log Error to Sheet` (tab `Error Log`). Both outputs fail independently. Intake v4 and Daily Report point to it via workflow setting `errorWorkflow`. It must be **published** to fire.
-
-Extra setup:
-
-1. Add tab `Error Log` to the sheet, header row: `Time, Workflow, Node, Error, Execution ID`.
-2. Import both files, attach Google Sheets and Gmail credentials to their nodes, set `owner_email` / `admin_email` in each `Config`.
-3. Publish Error Handler, Daily Report, and Intake v4 (reimporting a workflow unpublishes it).
-
-Verified: report counting logic with fake rows (period filter, blank rows, empty status buckets); live report run and email; forced failure in a throwaway workflow fired the handler, formatted the alert and ran both outputs. Load test (`n8n/load_test.sh`, 100 sequential submissions: 90 valid, 5 duplicate, 5 invalid): first run hit the Google Sheets quota (60 read requests/min/user, about 4 calls per enquiry, so roughly 15 enquiries/min is the ceiling). 5 of 90 valid returned 500. Fix: Sheets nodes in intake now retry 5 times, 5s apart. Re-run of 45 valid: 45 of 45 returned 201 with unique IDs, about 3.5s average. Test rows are tagged `company = LOADTEST`; delete them after. Usage: `TAG=runc COUNT=45 EMAIL_BASE=you@gmail.com n8n/load_test.sh` (use a new `TAG` each run or repeats count as duplicates).
-Outage simulation (throwaway copies of intake, since removed): Gmail failing, enquiry stored, 201 returned, customer and owner email attempts both ran independently, each failure logged to `Error Log` (nodes `Log Customer Email Failure` / `Log Owner Email Failure`). Sheets failing: request returns 500 after retries, no row and no emails, Error Handler fires (admin email plus Error Log row).
-
-## Known limitations (v1/v2)
-
-- Input hardcoded, no webhook or form trigger.
-- Validation checks non-empty only, no email format check.
-- Enquiry ID uses `Math.random()`, not cryptographically secure. Fine for labels, not for secrets.
-- Both IF branches (valid / invalid) unconnected, nothing happens after validation.
-- No credentials or integrations configured.
-
-## Next steps
-
-- Replace Manual Trigger with Webhook or Form trigger.
-- Add email format validation.
-- Handle valid branch (store enquiry, notify) and invalid branch (reject/log).
+- Lead IDs are max existing plus 1, so two simultaneous submissions could collide. Fine for small volume.
+- Google Sheets is the datastore and is quota limited (see above). Migrating to PostgreSQL is the planned path.
+- Webhook is public with `Access-Control-Allow-Origin: *`. The form has a honeypot, but there is no server-side rate limiting yet. Restrict allowed origins in the Webhook node for production.
+- Validation is JavaScript, not Python as the PRD suggests. Python can be added in a Code node where it helps.
+- Google OAuth apps in "Testing" status expire their tokens after 7 days, reconnect in n8n when that happens.
+- Demo video is not recorded yet.
