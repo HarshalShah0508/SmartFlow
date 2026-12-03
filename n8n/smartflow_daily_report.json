@@ -79,6 +79,12 @@
               "name": "rejected_sheet_name",
               "value": "={{ $env.SMARTFLOW_SHEET_REJECTED || 'Rejected' }}",
               "type": "string"
+            },
+            {
+              "id": "a7000000-0000-4000-8000-000000000031",
+              "name": "duplicates_sheet_name",
+              "value": "={{ $env.SMARTFLOW_SHEET_DUPLICATES || 'Duplicates' }}",
+              "type": "string"
             }
           ]
         },
@@ -126,14 +132,14 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const cfg = $('Config').first().json;\nconst parseCreated = (s) => {\n  const str = String(s || '').trim();\n  let d = DateTime.fromFormat(str, 'dd LLL yyyy, hh:mm a', { zone: cfg.timezone, locale: 'en' });\n  if (!d.isValid) d = DateTime.fromISO(str, { setZone: true });\n  return d.isValid ? d.toMillis() : NaN;\n};\nconst rows = $('Get Enquiries').all().map((i) => i.json).filter((r) => r['Lead ID']);\nconst rejectedRows = $('Get Rejected').all().map((i) => i.json).filter((r) => r['Time']);\nconst statuses = ['New', 'Contacted', 'In Progress', 'Closed', 'Rejected'];\nconst start = $now.setZone(cfg.timezone).startOf('day');\nconst end = start.plus({ days: 1 });\nconst inPeriod = rows.filter((r) => {\n  const t = parseCreated(r['Created At']);\n  return t >= start.toMillis() && t < end.toMillis();\n});\nconst rejectedToday = rejectedRows.filter((r) => {\n  const t = parseCreated(r['Time']);\n  return t >= start.toMillis() && t < end.toMillis();\n}).length;\nconst countBy = (list, key, keys) => {\n  const out = {};\n  (keys || []).forEach((k) => (out[k] = 0));\n  list.forEach((r) => { const v = r[key] || 'Unspecified'; out[v] = (out[v] || 0) + 1; });\n  return out;\n};\nconst periodStatus = countBy(inPeriod, 'Status', statuses);\nconst overallStatus = countBy(rows, 'Status', statuses);\nconst byService = countBy(inPeriod, 'Service', String(cfg.service_categories).split(',').map((s) => s.trim()));\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst table = (obj) => '<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse\">' +\n  Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td align=\"right\">${v}</td></tr>`).join('') + '</table>';\nconst date = start.toFormat('dd LLL yyyy');\nconst body = `<h2>${esc(cfg.business_name)} - Daily Report (${date})</h2>\n<p><b>Enquiries received today:</b> ${inPeriod.length}<br><b>All enquiries on record:</b> ${rows.length}<br><b>Rejected submissions (invalid, not stored):</b> ${rejectedToday} today, ${rejectedRows.length} all time</p>\n<h3>Today by status</h3>${table(periodStatus)}\n<h3>Today by service</h3>${table(byService)}\n<h3>All time by status</h3>${table(overallStatus)}\n<p style=\"color:#666\">Period: ${esc(start.setLocale('en').toFormat('dd LLL yyyy, hh:mm a'))} to ${esc(end.setLocale('en').toFormat('dd LLL yyyy, hh:mm a'))}</p>`;\nreturn [{ json: {\n  to: cfg.owner_email,\n  subject: `Daily Report - ${cfg.business_name} - ${start.toFormat('yyyy-LL-dd')}`,\n  body,\n  stats: { rejected_today: rejectedToday, rejected_all: rejectedRows.length, period_total: inPeriod.length, all_total: rows.length, periodStatus, overallStatus, byService },\n} }];\n"
+        "jsCode": "const cfg = $('Config').first().json;\nconst parseCreated = (s) => {\n  const str = String(s || '').trim();\n  let d = DateTime.fromFormat(str, 'dd LLL yyyy, hh:mm a', { zone: cfg.timezone, locale: 'en' });\n  if (!d.isValid) d = DateTime.fromISO(str, { setZone: true });\n  return d.isValid ? d.toMillis() : NaN;\n};\nconst rows = $('Get Enquiries').all().map((i) => i.json).filter((r) => r['Lead ID']);\nconst rejectedRows = $('Get Rejected').all().map((i) => i.json).filter((r) => r['Time']);\nconst duplicateRows = $('Get Duplicates').all().map((i) => i.json).filter((r) => r['Time']);\nconst statuses = ['New', 'Contacted', 'In Progress', 'Closed', 'Rejected'];\nconst start = $now.setZone(cfg.timezone).startOf('day');\nconst end = start.plus({ days: 1 });\nconst inPeriod = rows.filter((r) => {\n  const t = parseCreated(r['Created At']);\n  return t >= start.toMillis() && t < end.toMillis();\n});\nconst rejectedToday = rejectedRows.filter((r) => {\n  const t = parseCreated(r['Time']);\n  return t >= start.toMillis() && t < end.toMillis();\n}).length;\nconst duplicatesToday = duplicateRows.filter((r) => {\n  const t = parseCreated(r['Time']);\n  return t >= start.toMillis() && t < end.toMillis();\n}).length;\nconst countBy = (list, key, keys) => {\n  const out = {};\n  (keys || []).forEach((k) => (out[k] = 0));\n  list.forEach((r) => { const v = r[key] || 'Unspecified'; out[v] = (out[v] || 0) + 1; });\n  return out;\n};\nconst periodStatus = countBy(inPeriod, 'Status', statuses);\nconst overallStatus = countBy(rows, 'Status', statuses);\nconst byService = countBy(inPeriod, 'Service', String(cfg.service_categories).split(',').map((s) => s.trim()));\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst table = (obj) => '<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse\">' +\n  Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td align=\"right\">${v}</td></tr>`).join('') + '</table>';\nconst date = start.toFormat('dd LLL yyyy');\nconst body = `<h2>${esc(cfg.business_name)} - Daily Report (${date})</h2>\n<p><b>Enquiries received today:</b> ${inPeriod.length}<br><b>All enquiries on record:</b> ${rows.length}<br><b>Rejected submissions (invalid, not stored):</b> ${rejectedToday} today, ${rejectedRows.length} all time<br><b>Duplicate submissions (not stored again):</b> ${duplicatesToday} today, ${duplicateRows.length} all time</p>\n<h3>Today by status</h3>${table(periodStatus)}\n<h3>Today by service</h3>${table(byService)}\n<h3>All time by status</h3>${table(overallStatus)}\n<p style=\"color:#666\">Period: ${esc(start.setLocale('en').toFormat('dd LLL yyyy, hh:mm a'))} to ${esc(end.setLocale('en').toFormat('dd LLL yyyy, hh:mm a'))}</p>`;\nreturn [{ json: {\n  to: cfg.owner_email,\n  subject: `Daily Report - ${cfg.business_name} - ${start.toFormat('yyyy-LL-dd')}`,\n  body,\n  stats: { duplicates_today: duplicatesToday, duplicates_all: duplicateRows.length, rejected_today: rejectedToday, rejected_all: rejectedRows.length, period_total: inPeriod.length, all_total: rows.length, periodStatus, overallStatus, byService },\n} }];\n"
       },
       "id": "a3000000-0000-4000-8000-000000000505",
       "name": "Build Report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1120,
+        1340,
         300
       ]
     },
@@ -154,7 +160,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1340,
+        1560,
         300
       ],
       "retryOnFail": true,
@@ -183,6 +189,36 @@
       "typeVersion": 4.5,
       "position": [
         900,
+        300
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.duplicates_sheet_name }}"
+        },
+        "options": {}
+      },
+      "id": "a7000000-0000-4000-8000-000000000032",
+      "name": "Get Duplicates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
         300
       ],
       "retryOnFail": true,
@@ -249,6 +285,17 @@
       ]
     },
     "Get Rejected": {
+      "main": [
+        [
+          {
+            "node": "Get Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Duplicates": {
       "main": [
         [
           {

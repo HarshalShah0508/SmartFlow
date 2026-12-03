@@ -10,4 +10,4 @@ export const SERVICE_CATEGORIES = (
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
-export const REQUEST_TIMEOUT_MS = 20000;
+export const REQUEST_TIMEOUT_MS = 60000;

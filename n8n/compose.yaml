@@ -10,6 +10,9 @@ services:
       - GENERIC_TIMEZONE=${SMARTFLOW_TIMEZONE:-Asia/Kolkata}
       # Lets workflow Config nodes read the SMARTFLOW_* settings below.
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # One production execution at a time, so lead IDs (last ID + 1) stay unique.
+      # Extra submissions wait in a queue (about 4s each), so the form timeout is 60s.
+      - N8N_CONCURRENCY_PRODUCTION_LIMIT=1
       # Business settings, set once in n8n/.env (see .env.example).
       - SMARTFLOW_SHEET_ID=${SMARTFLOW_SHEET_ID:?Set SMARTFLOW_SHEET_ID in n8n/.env}
       - SMARTFLOW_OWNER_EMAIL=${SMARTFLOW_OWNER_EMAIL:?Set SMARTFLOW_OWNER_EMAIL in n8n/.env}
@@ -20,6 +23,7 @@ services:
       - SMARTFLOW_SHEET_ENQUIRIES=${SMARTFLOW_SHEET_ENQUIRIES:-Enquiries}
       - SMARTFLOW_SHEET_ERROR_LOG=${SMARTFLOW_SHEET_ERROR_LOG:-Error Log}
       - SMARTFLOW_SHEET_REJECTED=${SMARTFLOW_SHEET_REJECTED:-Rejected}
+      - SMARTFLOW_SHEET_DUPLICATES=${SMARTFLOW_SHEET_DUPLICATES:-Duplicates}
       - SMARTFLOW_RATE_LIMIT_MAX=${SMARTFLOW_RATE_LIMIT_MAX:-30}
       - SMARTFLOW_RATE_LIMIT_PER_EMAIL=${SMARTFLOW_RATE_LIMIT_PER_EMAIL:-5}
       - SMARTFLOW_RATE_LIMIT_WINDOW_MINUTES=${SMARTFLOW_RATE_LIMIT_WINDOW_MINUTES:-10}
@@ -27,7 +31,9 @@ services:
       - n8n_data:/home/node/.n8n
 
   frontend:
-    build: ../frontend
+    build:
+      context: ../frontend
+      target: dev
     container_name: smartflow-frontend
     restart: unless-stopped
     ports:

@@ -1,0 +1,110 @@
+<!--
+  SmartFlow enquiry form: paste-in snippet for WordPress (Custom HTML block) or any site
+  where you can add HTML. No libraries needed.
+
+  Before using:
+  1. Set WEBHOOK_URL and SERVICES below (SERVICES must match SMARTFLOW_SERVICE_CATEGORIES exactly).
+  2. Add the site's address (e.g. https://www.client-site.com) to "Allowed Origins" in the
+     intake workflow's Webhook node in n8n, comma separated, then save and publish.
+  For Wix, use iframe-snippet.html instead (Wix runs custom HTML on its own domain).
+-->
+<div class="sfw" id="sfw-root">
+  <form class="sfw-form" novalidate>
+    <p class="sfw-banner" role="alert" hidden></p>
+    <label>Full name *<input name="name" autocomplete="name"></label>
+    <label>Email address *<input name="email" type="email" autocomplete="email"></label>
+    <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+919876543210"></label>
+    <label>Company name<input name="company" autocomplete="organization"></label>
+    <label>Service category *<select name="service"><option value="">Select a service</option></select></label>
+    <label>Enquiry message *<textarea name="message" rows="5"></textarea></label>
+    <div class="sfw-hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <button type="submit">Send enquiry</button>
+  </form>
+  <div class="sfw-done" role="status" hidden></div>
+</div>
+<style>
+  .sfw { max-width: 560px; font-family: inherit; }
+  .sfw label { display: block; margin-bottom: 14px; font-weight: 600; font-size: 14px; }
+  .sfw input, .sfw select, .sfw textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; font: inherit; font-weight: 400; border: 1px solid #c3ccd9; border-radius: 6px; }
+  .sfw [aria-invalid="true"] { border-color: #c53030; }
+  .sfw .sfw-err { display: block; color: #c53030; font-size: 13px; font-weight: 400; margin-top: 4px; }
+  .sfw button { padding: 11px 20px; font: inherit; font-weight: 600; color: #fff; background: #2b6cb0; border: 0; border-radius: 6px; cursor: pointer; }
+  .sfw button:disabled { opacity: .6; cursor: not-allowed; }
+  .sfw .sfw-banner { padding: 10px; background: #fff5f5; border: 1px solid #feb2b2; color: #9b2c2c; border-radius: 6px; }
+  .sfw .sfw-done { padding: 16px; background: #f0fff4; border: 1px solid #9ae6b4; border-radius: 6px; }
+  .sfw .sfw-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+</style>
+<script>
+(function () {
+  var WEBHOOK_URL = 'https://n8n.example.com/webhook/smartflow-enquiry';
+  var SERVICES = ['Website Development', 'Digital Marketing', 'Consulting', 'Other'];
+  var TIMEOUT_MS = 60000;
+
+  var root = document.getElementById('sfw-root');
+  var form = root.querySelector('form');
+  var banner = root.querySelector('.sfw-banner');
+  var done = root.querySelector('.sfw-done');
+  var button = form.querySelector('button');
+  var select = form.elements.service;
+  SERVICES.forEach(function (s) { var o = document.createElement('option'); o.value = s; o.textContent = s; select.appendChild(o); });
+
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var PHONE_RE = /^\+?[0-9][0-9\s-]{6,17}$/;
+  function val(n) { return (form.elements[n].value || '').trim(); }
+  function showError(n, msg) {
+    var el = form.elements[n];
+    el.setAttribute('aria-invalid', 'true');
+    var s = document.createElement('span'); s.className = 'sfw-err'; s.textContent = msg;
+    el.parentNode.appendChild(s);
+  }
+  function clearErrors() {
+    root.querySelectorAll('.sfw-err').forEach(function (e) { e.remove(); });
+    root.querySelectorAll('[aria-invalid]').forEach(function (e) { e.removeAttribute('aria-invalid'); });
+    banner.hidden = true;
+  }
+  function finish(title, text, id) {
+    form.hidden = true; done.hidden = false;
+    done.innerHTML = '<strong></strong><p></p>';
+    done.querySelector('strong').textContent = title;
+    done.querySelector('p').textContent = text + (id ? ' Reference ID: ' + id : '');
+  }
+  function fail(msg) { banner.textContent = msg; banner.hidden = false; }
+
+  var busy = false;
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    clearErrors();
+    var bad = false;
+    if (!val('name')) { showError('name', 'Full name is required'); bad = true; }
+    if (!val('email')) { showError('email', 'Email is required'); bad = true; }
+    else if (!EMAIL_RE.test(val('email'))) { showError('email', 'Enter a valid email address'); bad = true; }
+    if (val('phone') && !PHONE_RE.test(val('phone'))) { showError('phone', 'Enter a valid phone number'); bad = true; }
+    if (SERVICES.indexOf(val('service')) < 0) { showError('service', 'Select a service'); bad = true; }
+    if (!val('message')) { showError('message', 'Enquiry message is required'); bad = true; }
+    if (bad) return;
+    if (val('website')) { finish('Thank you!', 'Your enquiry has been received.'); return; } // honeypot
+
+    busy = true; button.disabled = true; button.textContent = 'Sending...';
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
+    fetch(WEBHOOK_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+      body: JSON.stringify({ name: val('name'), email: val('email'), phone: val('phone'), company: val('company'),
+        service: val('service'), message: val('message'), source: 'Website' })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (d) { return { status: res.status, d: d }; });
+    }).then(function (r) {
+      if (r.status === 201 && r.d && r.d.success) finish('Thank you!', 'Your enquiry has been received. A confirmation email is on its way.', r.d.lead_id);
+      else if (r.status === 200 && r.d && r.d.duplicate) finish('Already received', 'We already have this enquiry on record.', r.d.lead_id);
+      else if (r.status === 400 && r.d && r.d.errors) fail(r.d.errors.join('. '));
+      else if (r.status === 429) fail('Too many requests. Please wait a few minutes and try again.');
+      else fail('The server could not process your enquiry. Please try again shortly.');
+    }).catch(function (err) {
+      fail(err && err.name === 'AbortError' ? 'The request took too long. Please try again.' : 'Could not reach the server. Check your connection and try again.');
+    }).then(function () {
+      clearTimeout(timer); busy = false; button.disabled = false; button.textContent = 'Send enquiry';
+    });
+  });
+})();
+</script>

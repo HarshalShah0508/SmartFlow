@@ -1,0 +1,66 @@
+# Production stack for one client server: Caddy (HTTPS) + n8n + the enquiry form.
+# Usage on the server:  cp .env.example .env  (fill in)  then  docker compose -f compose.prod.yaml up -d --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - FORM_DOMAIN=${FORM_DOMAIN:?Set FORM_DOMAIN in deploy/.env}
+      - N8N_DOMAIN=${N8N_DOMAIN:?Set N8N_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - n8n
+      - frontend
+
+  n8n:
+    image: n8nio/n8n
+    restart: unless-stopped
+    # Editor is NOT public. Reach it with an SSH tunnel: ssh -L 5678:localhost:5678 user@server
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - TZ=${SMARTFLOW_TIMEZONE:-Asia/Kolkata}
+      - GENERIC_TIMEZONE=${SMARTFLOW_TIMEZONE:-Asia/Kolkata}
+      - WEBHOOK_URL=https://${N8N_DOMAIN}/
+      - N8N_EDITOR_BASE_URL=http://localhost:5678
+      - N8N_PROXY_HOPS=1
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - N8N_CONCURRENCY_PRODUCTION_LIMIT=1
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in deploy/.env}
+      - SMARTFLOW_SHEET_ID=${SMARTFLOW_SHEET_ID:?Set SMARTFLOW_SHEET_ID in deploy/.env}
+      - SMARTFLOW_OWNER_EMAIL=${SMARTFLOW_OWNER_EMAIL:?Set SMARTFLOW_OWNER_EMAIL in deploy/.env}
+      - SMARTFLOW_BUSINESS_NAME=${SMARTFLOW_BUSINESS_NAME:-SmartFlow}
+      - SMARTFLOW_TIMEZONE=${SMARTFLOW_TIMEZONE:-Asia/Kolkata}
+      - SMARTFLOW_SERVICE_CATEGORIES=${SMARTFLOW_SERVICE_CATEGORIES:-Website Development,Digital Marketing,Consulting,Other}
+      - SMARTFLOW_DUPLICATE_WINDOW_MINUTES=${SMARTFLOW_DUPLICATE_WINDOW_MINUTES:-30}
+      - SMARTFLOW_SHEET_ENQUIRIES=${SMARTFLOW_SHEET_ENQUIRIES:-Enquiries}
+      - SMARTFLOW_SHEET_ERROR_LOG=${SMARTFLOW_SHEET_ERROR_LOG:-Error Log}
+      - SMARTFLOW_SHEET_REJECTED=${SMARTFLOW_SHEET_REJECTED:-Rejected}
+      - SMARTFLOW_SHEET_DUPLICATES=${SMARTFLOW_SHEET_DUPLICATES:-Duplicates}
+      - SMARTFLOW_RATE_LIMIT_MAX=${SMARTFLOW_RATE_LIMIT_MAX:-30}
+      - SMARTFLOW_RATE_LIMIT_PER_EMAIL=${SMARTFLOW_RATE_LIMIT_PER_EMAIL:-5}
+      - SMARTFLOW_RATE_LIMIT_WINDOW_MINUTES=${SMARTFLOW_RATE_LIMIT_WINDOW_MINUTES:-10}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./backups:/backups
+
+  frontend:
+    build:
+      context: ../frontend
+      target: prod
+      args:
+        VITE_WEBHOOK_URL: https://${N8N_DOMAIN}/webhook/smartflow-enquiry
+        VITE_BUSINESS_NAME: ${SMARTFLOW_BUSINESS_NAME:-SmartFlow}
+        VITE_SERVICE_CATEGORIES: ${SMARTFLOW_SERVICE_CATEGORIES:-Website Development,Digital Marketing,Consulting,Other}
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
+  caddy_data:
+  caddy_config:

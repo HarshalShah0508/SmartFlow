@@ -1,0 +1,18 @@
+# Caddy gets and renews HTTPS certificates automatically for both domains.
+# Both domains must point (DNS A record) at this server before starting.
+
+{$FORM_DOMAIN} {
+	encode gzip
+	reverse_proxy frontend:80
+}
+
+{$N8N_DOMAIN} {
+	# Only the webhooks are public. The n8n editor and API are not exposed.
+	@webhooks path /webhook/*
+	handle @webhooks {
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
